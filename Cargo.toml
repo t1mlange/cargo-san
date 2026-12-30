@@ -3,7 +3,6 @@ name = "cargo-san"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.74"
-default-run = "cargo-asan"
 description = "Cargo subcommands that run any cargo command with AddressSanitizer, LeakSanitizer, HWAddressSanitizer or ThreadSanitizer enabled"
 readme = "README.md"
 keywords = ["cargo", "subcommand", "sanitizer", "asan", "tsan"]
