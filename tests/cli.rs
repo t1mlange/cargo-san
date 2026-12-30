@@ -70,7 +70,7 @@ fn dry_run_shows_the_environment() {
     assert!(output.status.success(), "{}", stderr(&output));
     let line = String::from_utf8_lossy(&output.stdout);
     assert!(
-        line.contains("CARGO_ASAN_FLAGS='-Zsanitizer=address"),
+        line.contains("CARGO_ASAN_FLAGS=-Zsanitizer=address "),
         "{line}"
     );
     assert!(line.contains("/target/asan"), "{line}");
