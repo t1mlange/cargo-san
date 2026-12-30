@@ -1,7 +1,7 @@
 # cargo-asan
 
 Run cargo commands with [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html).
-Install with `cargo install --path .` and use with `cargo asan r`.
+Install with `cargo install cargo-asan2` and use with `cargo asan r`. If the current toolchain is not nightly, it will use `+nightly` automatically.
 
 For better coverage, add `-Zbuild-std`.
 

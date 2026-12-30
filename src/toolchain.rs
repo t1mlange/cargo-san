@@ -7,6 +7,7 @@ use std::process::Command;
 
 /// The toolchain cargo is run with.
 #[derive(Debug)]
+#[allow(clippy::struct_field_names)] // `rustup_toolchain` is rustup's own term
 pub struct Toolchain {
     /// The cargo binary to run.
     pub cargo: OsString,

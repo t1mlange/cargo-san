@@ -92,7 +92,9 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, String
                 args.next();
                 return match args.next().as_ref().and_then(|s| s.to_str()) {
                     Some("bash") => Ok(Action::Completions),
-                    Some(shell) => Err(format!("no completions for `{shell}`; only bash is supported")),
+                    Some(shell) => Err(format!(
+                        "no completions for `{shell}`; only bash is supported"
+                    )),
                     None => Err("`--completions` needs a shell, e.g. `--completions bash`".into()),
                 };
             }
@@ -163,7 +165,10 @@ mod tests {
         assert_eq!(parse_strs(&["--dry-run"]), Ok(Action::Help));
         assert_eq!(parse_strs(&["-V"]), Ok(Action::Version));
         assert!(parse_strs(&["+", "run"]).is_err());
-        assert_eq!(parse_strs(&["--completions", "bash"]), Ok(Action::Completions));
+        assert_eq!(
+            parse_strs(&["--completions", "bash"]),
+            Ok(Action::Completions)
+        );
         assert!(parse_strs(&["--completions", "zsh"]).is_err());
         assert!(parse_strs(&["--completions"]).is_err());
     }

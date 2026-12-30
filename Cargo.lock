@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "cargo-asan"
+name = "cargo-asan2"
 version = "0.1.0"

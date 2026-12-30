@@ -93,7 +93,8 @@ pub fn target_dir(toolchain: &Toolchain, cargo_args: &[OsString]) -> Option<Path
     if !output.status.success() {
         return None;
     }
-    json_string_field(&String::from_utf8(output.stdout).ok()?, "target_directory").map(PathBuf::from)
+    json_string_field(&String::from_utf8(output.stdout).ok()?, "target_directory")
+        .map(PathBuf::from)
 }
 
 /// The value of `--manifest-path` among cargo's own arguments.
@@ -103,7 +104,10 @@ fn manifest_path(args: &[OsString]) -> Option<OsString> {
         if arg == "--manifest-path" {
             return args.next().cloned();
         }
-        if let Some(path) = arg.to_str().and_then(|a| a.strip_prefix("--manifest-path=")) {
+        if let Some(path) = arg
+            .to_str()
+            .and_then(|a| a.strip_prefix("--manifest-path="))
+        {
             return Some(path.into());
         }
     }
@@ -153,7 +157,10 @@ mod tests {
     #[test]
     fn parses_config_lines() {
         assert_eq!(
-            parse_config_line(r#"build.rustc-wrapper = "a b" # /p/.cargo/config.toml"#, "build.rustc-wrapper"),
+            parse_config_line(
+                r#"build.rustc-wrapper = "a b" # /p/.cargo/config.toml"#,
+                "build.rustc-wrapper"
+            ),
             Some(ConfigValue {
                 value: "\"a b\"".into(),
                 origin: "/p/.cargo/config.toml".into()
@@ -165,14 +172,26 @@ mod tests {
     #[test]
     fn finds_manifest_path() {
         let os = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
-        assert_eq!(manifest_path(&os(&["run", "--manifest-path", "a/Cargo.toml"])), Some("a/Cargo.toml".into()));
-        assert_eq!(manifest_path(&os(&["run", "--manifest-path=b"])), Some("b".into()));
-        assert_eq!(manifest_path(&os(&["run", "--", "--manifest-path", "c"])), None);
+        assert_eq!(
+            manifest_path(&os(&["run", "--manifest-path", "a/Cargo.toml"])),
+            Some("a/Cargo.toml".into())
+        );
+        assert_eq!(
+            manifest_path(&os(&["run", "--manifest-path=b"])),
+            Some("b".into())
+        );
+        assert_eq!(
+            manifest_path(&os(&["run", "--", "--manifest-path", "c"])),
+            None
+        );
     }
 
     #[test]
     fn extracts_json_strings() {
         let json = r#"{"packages":[{"target_directory":"no"}],"target_directory":"/a\\b\"c\u00e9","version":1}"#;
-        assert_eq!(json_string_field(json, "target_directory").as_deref(), Some("/a\\b\"c\u{e9}"));
+        assert_eq!(
+            json_string_field(json, "target_directory").as_deref(),
+            Some("/a\\b\"c\u{e9}")
+        );
     }
 }

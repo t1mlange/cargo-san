@@ -1,5 +1,5 @@
 [package]
-name = "cargo-asan"
+name = "cargo-asan2"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.74"
@@ -8,8 +8,18 @@ readme = "README.md"
 keywords = ["cargo", "subcommand", "sanitizer", "asan", "address-sanitizer"]
 categories = ["development-tools", "development-tools::cargo-plugins"]
 exclude = ["tests"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/t1mlange/cargo-asan"
+
+# The crate name `cargo-asan` was taken; the subcommand is still `cargo asan`.
+[[bin]]
+name = "cargo-asan"
+path = "src/main.rs"
 
 [dependencies]
+
+[lints.clippy]
+pedantic = "warn"
 
 [profile.release]
 lto = true

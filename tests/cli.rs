@@ -1,6 +1,6 @@
 //! End-to-end tests running `cargo asan` on the fixture crate.
 //!
-//! They need a nightly toolchain with rust-src (for the -Zbuild-std test); set CARGO_ASAN_TOOLCHAIN if
+//! They need a nightly toolchain with rust-src (for the -Zbuild-std test); set `CARGO_ASAN_TOOLCHAIN` if
 //! plain `nightly` is not the one to use.
 
 use std::path::Path;
@@ -35,21 +35,33 @@ fn passes_program_arguments_and_succeeds() {
 fn detects_heap_use_after_free() {
     let output = cargo_asan(&["run", "-q", "--", "use-after-free"]);
     assert!(!output.status.success());
-    assert!(stderr(&output).contains("heap-use-after-free"), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("heap-use-after-free"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 #[test]
 fn detects_stack_overflow_in_release() {
     let output = cargo_asan(&["run", "-q", "--release", "--", "stack-overflow"]);
     assert!(!output.status.success());
-    assert!(stderr(&output).contains("stack-buffer-overflow"), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("stack-buffer-overflow"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 #[test]
 fn detects_errors_in_tests() {
     let output = cargo_asan(&["test", "-q", "heap_overflow"]);
     assert!(!output.status.success());
-    assert!(stderr(&output).contains("heap-buffer-overflow"), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("heap-buffer-overflow"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 #[test]
@@ -57,7 +69,10 @@ fn dry_run_shows_the_environment() {
     let output = cargo_asan(&["--dry-run", "build", "--release"]);
     assert!(output.status.success(), "{}", stderr(&output));
     let line = String::from_utf8_lossy(&output.stdout);
-    assert!(line.contains("CARGO_ASAN_FLAGS='-Zsanitizer=address"), "{line}");
+    assert!(
+        line.contains("CARGO_ASAN_FLAGS='-Zsanitizer=address"),
+        "{line}"
+    );
     assert!(line.contains("/target/asan"), "{line}");
     assert!(!line.contains("BUILD_STD"), "{line}");
     assert!(line.trim_end().ends_with(" build --release"), "{line}");
@@ -67,7 +82,10 @@ fn dry_run_shows_the_environment() {
 fn keeps_config_rustflags() {
     let output = cargo_asan(&["run", "-q", "--", "config"]);
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "from_config: true\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "from_config: true\n"
+    );
 }
 
 #[test]
@@ -82,5 +100,9 @@ fn detects_errors_in_doctests() {
 #[test]
 fn user_can_rebuild_std() {
     let output = cargo_asan(&["run", "-q", "-Zbuild-std", "--", "use-after-free"]);
-    assert!(stderr(&output).contains("heap-use-after-free"), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("heap-use-after-free"),
+        "{}",
+        stderr(&output)
+    );
 }

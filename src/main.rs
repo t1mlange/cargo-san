@@ -29,7 +29,7 @@ const ALLOW_MISMATCH: &str = "-Cunsafe-allow-abi-mismatch=sanitizer";
 fn main() {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     if let Some((program, args)) = wrapper::command(&args) {
-        process::exit(wrapper::exec(program, args));
+        process::exit(wrapper::exec(&program, args));
     }
 
     let mut args = args.into_iter().peekable();
@@ -59,7 +59,10 @@ fn main() {
             }
         },
         Err(message) => {
-            eprintln!("{}: {message}\n\nRun `cargo asan --help` for usage.", style::error());
+            eprintln!(
+                "{}: {message}\n\nRun `cargo asan --help` for usage.",
+                style::error()
+            );
             1
         }
     };
@@ -71,7 +74,9 @@ fn run(options: Options) -> Result<i32, String> {
     let toolchain = toolchain::resolve(options.toolchain)?;
     let env = environment(&toolchain, &options.cargo_args)?;
     let mut command = Command::new(&toolchain.cargo);
-    command.args(&options.cargo_args).envs(env.iter().map(|(k, v)| (k, v)));
+    command
+        .args(&options.cargo_args)
+        .envs(env.iter().map(|(k, v)| (k, v)));
 
     if options.dry_run {
         print_command(&toolchain.cargo, &options.cargo_args, &env);
@@ -147,15 +152,13 @@ fn print_command(cargo: &OsString, args: &[OsString], env: &[(&str, OsString)]) 
             format!("$'{escaped}'")
         }
     };
-    let mut line = String::from("env");
+    let mut words = vec![String::from("env")];
     for (key, value) in env {
-        line += &format!(" {key}={}", quote(&value.to_string_lossy()));
+        words.push(format!("{key}={}", quote(&value.to_string_lossy())));
     }
-    line += &format!(" {}", quote(&cargo.to_string_lossy()));
-    for arg in args {
-        line += &format!(" {}", quote(&arg.to_string_lossy()));
-    }
-    println!("{line}");
+    words.push(quote(&cargo.to_string_lossy()));
+    words.extend(args.iter().map(|arg| quote(&arg.to_string_lossy())));
+    println!("{}", words.join(" "));
 }
 
 /// The exit code to report for cargo's exit status, using the shell's
