@@ -103,8 +103,12 @@ fn environment(
             .into_os_string()
     });
 
+    let flags = [&[sanitizer.flag], sanitizer.extra_flags]
+        .concat()
+        .join(" ");
+
     let mut vars = vec![
-        (wrapper::FLAGS, sanitizer.flags.into()),
+        (wrapper::FLAGS, flags.into()),
         (wrapper::RUSTDOC, rustdoc),
         ("RUSTC_WRAPPER", this.clone().into_os_string()),
         ("RUSTDOC", this.into_os_string()),

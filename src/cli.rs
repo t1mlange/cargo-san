@@ -36,7 +36,7 @@ cargo {name} explicitly, e.g. `cargo {name} -- --list`.
 What it does:
   - selects a nightly toolchain (the current one if it is nightly, otherwise
     $CARGO_SAN_TOOLCHAIN or `nightly`)
-  - adds {flags} to rustc and rustdoc through a compiler wrapper;
+  - adds {flag} to rustc and rustdoc through a compiler wrapper;
     your RUSTFLAGS, .cargo/config.toml rustflags and rustc-wrapper still apply
   - builds for the host triple explicitly, so build scripts and proc-macros
     stay uninstrumented
@@ -50,7 +50,7 @@ What it does:
 pub fn help(sanitizer: &Sanitizer) -> String {
     HELP.replace("{name}", sanitizer.name)
         .replace("{title}", sanitizer.title)
-        .replace("{flags}", sanitizer.flags)
+        .replace("{flag}", sanitizer.flag)
         .replace("{notes}", sanitizer.notes)
         .replace("{options_var}", sanitizer.options_var)
 }

@@ -60,8 +60,16 @@ fn plan(
     let for_target = rest
         .iter()
         .any(|arg| arg == "--target" || arg.to_string_lossy().starts_with("--target="));
+    // The sanitizer runtime uses the atomics of `compiler_builtins` on AArch64
+    // Linux before it is initialized, which crashes if they are instrumented.
+    let instrument = !rest
+        .windows(2)
+        .any(|args| args[0] == "--crate-name" && args[1] == "compiler_builtins");
     if for_target {
-        for flag in flags.split(' ').filter(|f| !f.is_empty()) {
+        for flag in flags
+            .split(' ')
+            .filter(|f| !f.is_empty() && (instrument || !f.starts_with("-Zsanitizer=")))
+        {
             if !rest.iter().any(|arg| arg == flag) {
                 rest.push(flag.into());
             }
@@ -134,6 +142,16 @@ mod tests {
         );
         let (_, args) = plan_strs(&["/rustc", "--target=t", "-Cfoo"], None).unwrap();
         assert_eq!(args, os(&["--target=t", "-Cfoo", "-Zsanitizer=address"]));
+    }
+
+    #[test]
+    fn compiler_builtins_is_not_instrumented() {
+        let args = ["/rustc", "--crate-name", "compiler_builtins", "--target=t"];
+        let (_, args) = plan_strs(&args, None).unwrap();
+        assert_eq!(
+            args,
+            os(&["--crate-name", "compiler_builtins", "--target=t", "-Cfoo"])
+        );
     }
 
     #[test]
