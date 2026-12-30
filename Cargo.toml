@@ -10,7 +10,7 @@ keywords = ["cargo", "subcommand", "sanitizer", "asan", "tsan"]
 categories = ["development-tools", "development-tools::cargo-plugins"]
 exclude = ["tests"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/t1mlange/cargo-asan"
+repository = "https://github.com/t1mlange/cargo-san"
 
 [dependencies]
 
