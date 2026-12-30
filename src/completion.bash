@@ -8,9 +8,11 @@
 __load_completion cargo 2>/dev/null || _completion_loader cargo 2>/dev/null
 
 __cargo_asan_spec=$(complete -p cargo 2>/dev/null)
-__cargo_asan_inner=$(sed -n 's/.* -F \([^ ]*\) .*/\1/p' <<<"$__cargo_asan_spec")
 
-if [[ -n $__cargo_asan_inner && $__cargo_asan_inner != _cargo_asan ]]; then
+# When loaded twice, keep wrapping cargo's function instead of our own.
+if [[ $__cargo_asan_spec == *' -F '* && $__cargo_asan_spec != *' -F _cargo_asan '* ]]; then
+    __cargo_asan_inner=$(sed -n 's/.* -F \([^ ]*\) .*/\1/p' <<<"$__cargo_asan_spec")
+
     _cargo_asan() {
         # Find `asan` etc. as the subcommand: the first word not starting with
         # `-` or `+`, before the word being completed.
