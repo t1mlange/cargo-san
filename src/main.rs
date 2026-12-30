@@ -21,10 +21,6 @@ use toolchain::Toolchain;
 
 /// The flag enabling the sanitizer.
 const SANITIZER: &str = "-Zsanitizer=address";
-/// `-Zsanitizer` is a target modifier, and rustc refuses to link crates built
-/// with it against the prebuilt std. Without effect when the user rebuilds
-/// std with `-Zbuild-std`.
-const ALLOW_MISMATCH: &str = "-Cunsafe-allow-abi-mismatch=sanitizer";
 
 fn main() {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
@@ -43,8 +39,8 @@ fn main() {
             print!("{}", cli::HELP);
             0
         }
-        Ok(Action::Completions) => {
-            print!("{}", include_str!("completion.bash"));
+        Ok(Action::Completions(script)) => {
+            print!("{script}");
             0
         }
         Ok(Action::Version) => {
@@ -95,7 +91,6 @@ fn environment(
     cargo_args: &[OsString],
 ) -> Result<Vec<(&'static str, OsString)>, String> {
     let this = env::current_exe().map_err(|e| format!("cannot locate cargo-asan itself: {e}"))?;
-    let flags = format!("{SANITIZER} {ALLOW_MISMATCH}");
     let rustdoc = env::var_os("RUSTDOC").unwrap_or_else(|| {
         toolchain
             .sysroot
@@ -105,7 +100,7 @@ fn environment(
     });
 
     let mut vars = vec![
-        (wrapper::FLAGS, flags.into()),
+        (wrapper::FLAGS, SANITIZER.into()),
         (wrapper::RUSTDOC, rustdoc),
         ("RUSTC_WRAPPER", this.clone().into_os_string()),
         ("RUSTDOC", this.into_os_string()),

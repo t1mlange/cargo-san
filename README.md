@@ -5,4 +5,7 @@ Install with `cargo install cargo-asan2` and use with `cargo asan r`. If the cur
 
 For better coverage, add `-Zbuild-std`.
 
-For bash completion, add `eval "$(cargo asan --completions bash)"` to your `~/.bashrc`.
+For shell completion, add one of these lines to your shell's startup file. Both build on cargo's own completion, so that has to be set up too (with oh-my-zsh, enable the `rust` plugin).
+
+- bash (`~/.bashrc`): `eval "$(cargo asan --completions bash)"`
+- zsh (`~/.zshrc`): `eval "$(cargo asan --completions zsh)"`

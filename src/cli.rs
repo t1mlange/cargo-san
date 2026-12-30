@@ -6,6 +6,11 @@
 
 use std::ffi::OsString;
 
+/// The script printed for `--completions bash`.
+const BASH_COMPLETION: &str = include_str!("completion.bash");
+/// The script printed for `--completions zsh`.
+const ZSH_COMPLETION: &str = include_str!("completion.zsh");
+
 /// The help text printed for `cargo asan --help`.
 pub const HELP: &str = "\
 Run any cargo command with AddressSanitizer enabled
@@ -21,9 +26,10 @@ Examples:
 Options (must come before the cargo command):
   +TOOLCHAIN      Use this rustup toolchain (must be a nightly)
       --dry-run   Print the environment and command instead of running it
-      --completions bash
+      --completions <bash|zsh>
                   Print the shell completion script; install it with
                   echo 'eval \"$(cargo asan --completions bash)\"' >> ~/.bashrc
+                  echo 'eval \"$(cargo asan --completions zsh)\"' >> ~/.zshrc
   -h, --help      Print this help
   -V, --version   Print version
 
@@ -53,8 +59,8 @@ pub enum Action {
     Help,
     /// Print the version.
     Version,
-    /// Print the bash completion script.
-    Completions,
+    /// Print this shell completion script.
+    Completions(&'static str),
     /// Run cargo with the given options.
     Run(Options),
 }
@@ -91,9 +97,10 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, String
             "--completions" => {
                 args.next();
                 return match args.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("bash") => Ok(Action::Completions),
+                    Some("bash") => Ok(Action::Completions(BASH_COMPLETION)),
+                    Some("zsh") => Ok(Action::Completions(ZSH_COMPLETION)),
                     Some(shell) => Err(format!(
-                        "no completions for `{shell}`; only bash is supported"
+                        "no completions for `{shell}`; only bash and zsh are supported"
                     )),
                     None => Err("`--completions` needs a shell, e.g. `--completions bash`".into()),
                 };
@@ -167,9 +174,13 @@ mod tests {
         assert!(parse_strs(&["+", "run"]).is_err());
         assert_eq!(
             parse_strs(&["--completions", "bash"]),
-            Ok(Action::Completions)
+            Ok(Action::Completions(BASH_COMPLETION))
         );
-        assert!(parse_strs(&["--completions", "zsh"]).is_err());
+        assert_eq!(
+            parse_strs(&["--completions", "zsh"]),
+            Ok(Action::Completions(ZSH_COMPLETION))
+        );
+        assert!(parse_strs(&["--completions", "fish"]).is_err());
         assert!(parse_strs(&["--completions"]).is_err());
     }
 }
