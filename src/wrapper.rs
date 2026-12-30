@@ -13,11 +13,11 @@ use std::process::Command;
 use crate::sanitizer;
 
 /// Separated by spaces.
-pub const FLAGS: &str = "CARGO_ASAN_FLAGS";
+pub const FLAGS: &str = "CARGO_SAN_FLAGS";
 /// The real rustdoc, when we are `RUSTDOC`.
-pub const RUSTDOC: &str = "CARGO_ASAN_RUSTDOC";
+pub const RUSTDOC: &str = "CARGO_SAN_RUSTDOC";
 /// The user's own `RUSTC_WRAPPER`, which we run instead of rustc.
-pub const INNER_WRAPPER: &str = "CARGO_ASAN_INNER_WRAPPER";
+pub const INNER_WRAPPER: &str = "CARGO_SAN_INNER_WRAPPER";
 
 /// Returns `None` if cargo did not start us as a compiler wrapper.
 pub fn command(args: &[OsString]) -> Option<(OsString, Vec<OsString>)> {

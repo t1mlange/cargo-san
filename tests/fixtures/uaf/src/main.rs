@@ -12,6 +12,12 @@ fn main() {
             let index = std::hint::black_box(4);
             println!("{}", unsafe { *array.as_ptr().add(index) });
         }
+        Some("leak") => {
+            // Leak many, as a stale pointer on the stack can hide a single one.
+            for i in 0..100_u64 {
+                std::mem::forget(std::hint::black_box(Box::new(i)));
+            }
+        }
         Some("data-race") => {
             static mut COUNTER: u64 = 0;
             let count = || {

@@ -1,5 +1,5 @@
 //! These tests need a nightly toolchain with rust-src (for the tests rebuilding std);
-//! set `CARGO_ASAN_TOOLCHAIN` if plain `nightly` is not the one to use.
+//! set `CARGO_SAN_TOOLCHAIN` if plain `nightly` is not the one to use.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -10,6 +10,16 @@ fn cargo_asan(args: &[&str]) -> Output {
 
 fn cargo_tsan(args: &[&str]) -> Output {
     subcommand("tsan", env!("CARGO_BIN_EXE_cargo-tsan"), args)
+}
+
+#[cfg(target_os = "linux")]
+fn cargo_lsan(args: &[&str]) -> Output {
+    subcommand("lsan", env!("CARGO_BIN_EXE_cargo-lsan"), args)
+}
+
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+fn cargo_hwasan(args: &[&str]) -> Output {
+    subcommand("hwasan", env!("CARGO_BIN_EXE_cargo-hwasan"), args)
 }
 
 fn subcommand(name: &str, program: &str, args: &[&str]) -> Output {
@@ -76,7 +86,7 @@ fn dry_run_shows_the_environment() {
     assert!(output.status.success(), "{}", stderr(&output));
     let line = String::from_utf8_lossy(&output.stdout);
     assert!(
-        line.contains("CARGO_ASAN_FLAGS=-Zsanitizer=address "),
+        line.contains("CARGO_SAN_FLAGS=-Zsanitizer=address "),
         "{line}"
     );
     assert!(line.contains("/target/asan"), "{line}");
@@ -127,6 +137,46 @@ fn tsan_detects_data_races() {
 #[test]
 fn tsan_accepts_correct_programs() {
     let output = cargo_tsan(&["run", "-q", "--", "x"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn lsan_detects_leaks() {
+    let output = cargo_lsan(&["run", "-q", "--", "leak"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("LeakSanitizer: detected memory leaks"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn lsan_accepts_correct_programs() {
+    let output = cargo_lsan(&["run", "-q", "--", "x"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
+}
+
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+fn hwasan_detects_heap_use_after_free() {
+    let output = cargo_hwasan(&["run", "-q", "--", "use-after-free"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("HWAddressSanitizer: tag-mismatch"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+fn hwasan_accepts_correct_programs() {
+    let output = cargo_hwasan(&["run", "-q", "--", "x"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
 }

@@ -35,7 +35,7 @@ cargo {name} explicitly, e.g. `cargo {name} -- --list`.
 
 What it does:
   - selects a nightly toolchain (the current one if it is nightly, otherwise
-    $CARGO_ASAN_TOOLCHAIN or `nightly`)
+    $CARGO_SAN_TOOLCHAIN or `nightly`)
   - adds {flags} to rustc and rustdoc through a compiler wrapper;
     your RUSTFLAGS, .cargo/config.toml rustflags and rustc-wrapper still apply
   - builds for the host triple explicitly, so build scripts and proc-macros

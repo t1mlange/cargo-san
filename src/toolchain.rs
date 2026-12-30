@@ -75,7 +75,7 @@ impl VersionInfo {
 }
 
 /// Pick the toolchain: the one given with `+toolchain`, else the current one
-/// if it is a nightly, else `$CARGO_ASAN_TOOLCHAIN` or `nightly` via rustup.
+/// if it is a nightly, else `$CARGO_SAN_TOOLCHAIN` or `nightly` via rustup.
 pub fn resolve(explicit: Option<String>) -> Result<Toolchain, String> {
     let switch_to = |toolchain: String| {
         (
@@ -97,10 +97,10 @@ pub fn resolve(explicit: Option<String>) -> Result<Toolchain, String> {
         if version.allows_unstable() {
             (cargo, rustc, version)
         } else {
-            let toolchain = env::var("CARGO_ASAN_TOOLCHAIN").unwrap_or_else(|_| "nightly".into());
+            let toolchain = env::var("CARGO_SAN_TOOLCHAIN").unwrap_or_else(|_| "nightly".into());
             eprintln!(
                 "{}: `{}` is not a nightly toolchain, using `{toolchain}` \
-                 (set CARGO_ASAN_TOOLCHAIN or pass +TOOLCHAIN to choose another)",
+                 (set CARGO_SAN_TOOLCHAIN or pass +TOOLCHAIN to choose another)",
                 crate::style::note(),
                 version.release
             );
