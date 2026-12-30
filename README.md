@@ -1,6 +1,8 @@
 # cargo-san
 
-Run cargo commands with a sanitizer. Adds subcommands for [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html) (`cargo asan`), [HWAddressSanitizer](https://clang.llvm.org/docs/HardwareAssistedAddressSanitizerDesign.html) (`cargo hwasan`), [LeakSanitizer](https://clang.llvm.org/docs/LeakSanitizer.html) (`cargo lsan`) and [ThreadSanitizer](https://clang.llvm.org/docs/ThreadSanitizer.html) (`cargo tsan`)
+Run cargo commands with a sanitizer. Adds subcommands for [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html) (`cargo asan`), [HWAddressSanitizer](https://clang.llvm.org/docs/HardwareAssistedAddressSanitizerDesign.html) (`cargo hwasan`), [LeakSanitizer](https://clang.llvm.org/docs/LeakSanitizer.html) (`cargo lsan`) and [ThreadSanitizer](https://clang.llvm.org/docs/ThreadSanitizer.html) (`cargo tsan`).
+
+What is available depends on the target: `cargo lsan` only works on Linux, and `cargo hwasan` mainly on AArch64 Linux and Android.
 
 Install with `cargo install cargo-san` and use with e.g. `cargo asan r`. If the current toolchain is not nightly, it will use `+nightly` automatically.
 

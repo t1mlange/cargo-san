@@ -180,3 +180,20 @@ fn hwasan_accepts_correct_programs() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
 }
+
+#[test]
+fn nested_session_does_not_wrap_itself() {
+    let this = env!("CARGO_BIN_EXE_cargo-asan");
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-tsan"))
+        .args(["tsan", "--dry-run", "build"])
+        .env("CARGO_SAN_FLAGS", "-Zsanitizer=address")
+        .env("CARGO_SAN_INNER_WRAPPER", "sccache")
+        .env("RUSTC_WRAPPER", this)
+        .env("RUSTDOC", this)
+        .output()
+        .expect("the subcommand runs");
+    assert!(output.status.success(), "{}", stderr(&output));
+    let line = String::from_utf8_lossy(&output.stdout);
+    assert!(line.contains("CARGO_SAN_INNER_WRAPPER=sccache"), "{line}");
+    assert!(!line.contains(this), "{line}");
+}

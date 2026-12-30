@@ -3,7 +3,7 @@
 //! [`main`]; this library is not meant for other uses.
 //!
 //! The sanitizer flags are added by this same binary acting as cargo's
-//! `RUSTC_WRAPPER` and `RUSTDOC` (see [`wrapper`]), so the user's command
+//! `RUSTC_WRAPPER` and `RUSTDOC` (see `wrapper`), so the user's command
 //! line, `RUSTFLAGS` and `.cargo/config.toml` all reach cargo unchanged, and
 //! every subcommand (including third-party ones like `cargo nextest`) works.
 
@@ -95,7 +95,11 @@ fn environment(
 ) -> Result<Vec<(&'static str, OsString)>, String> {
     let this = env::current_exe()
         .map_err(|e| format!("cannot locate cargo-{} itself: {e}", sanitizer.name))?;
-    let rustdoc = env::var_os("RUSTDOC").unwrap_or_else(|| {
+    // Run from a program of another session, whose RUSTC_WRAPPER and RUSTDOC
+    // are us. Running those from our wrapper would never end.
+    let nested = env::var_os(wrapper::FLAGS).is_some();
+    let user_rustdoc = env::var_os("RUSTDOC").filter(|_| !nested);
+    let rustdoc = user_rustdoc.unwrap_or_else(|| {
         toolchain
             .sysroot
             .join("bin")
@@ -116,6 +120,7 @@ fn environment(
     // Keep the user's wrapper (e.g. sccache) by running it from ours. An
     // empty RUSTC_WRAPPER disables the configured one, as in cargo.
     let user_wrapper = match env::var_os("RUSTC_WRAPPER") {
+        Some(_) if nested => env::var_os(wrapper::INNER_WRAPPER),
         Some(wrapper) => Some(wrapper).filter(|w| !w.is_empty()),
         None => cargo::config_rustc_wrapper(toolchain),
     };
