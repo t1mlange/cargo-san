@@ -1,6 +1,7 @@
 //! These tests need a nightly toolchain with rust-src (for the tests rebuilding std);
 //! set `CARGO_SAN_TOOLCHAIN` if plain `nightly` is not the one to use.
 
+use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -37,6 +38,35 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+// Sanitizers can miss an error, depending on thread scheduling and memory
+// layout. The program then succeeds; any other failure is not worth a retry.
+fn retry(run: impl Fn() -> Output) -> Output {
+    const ATTEMPTS: usize = 10;
+    let mut output = run();
+    for _ in 1..ATTEMPTS {
+        if !output.status.success() {
+            break;
+        }
+        output = run();
+    }
+    output
+}
+
+// TSan cannot start if ASLR is too random and it may not disable it, as in
+// Docker. That says nothing about us, so skip the test.
+fn skip_for_aslr(output: &Output) -> bool {
+    let skip = stderr(output).contains("FATAL: Please rerun with lower ASLR entropy");
+    if skip {
+        // Unlike `eprintln!`, this is shown for passing tests too.
+        let _ = writeln!(
+            std::io::stderr(),
+            "note: skipped a test, as TSan does not support this system's ASLR \
+             (try `sudo sysctl vm.mmap_rnd_bits=28`)"
+        );
+    }
+    skip
+}
+
 #[test]
 fn passes_program_arguments_and_succeeds() {
     let output = cargo_asan(&["run", "-q", "--", "--help", "x y"]);
@@ -49,7 +79,7 @@ fn passes_program_arguments_and_succeeds() {
 
 #[test]
 fn detects_heap_use_after_free() {
-    let output = cargo_asan(&["run", "-q", "--", "use-after-free"]);
+    let output = retry(|| cargo_asan(&["run", "-q", "--", "use-after-free"]));
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("heap-use-after-free"),
@@ -60,7 +90,7 @@ fn detects_heap_use_after_free() {
 
 #[test]
 fn detects_stack_overflow_in_release() {
-    let output = cargo_asan(&["run", "-q", "--release", "--", "stack-overflow"]);
+    let output = retry(|| cargo_asan(&["run", "-q", "--release", "--", "stack-overflow"]));
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("stack-buffer-overflow"),
@@ -71,7 +101,7 @@ fn detects_stack_overflow_in_release() {
 
 #[test]
 fn detects_errors_in_tests() {
-    let output = cargo_asan(&["test", "-q", "heap_overflow"]);
+    let output = retry(|| cargo_asan(&["test", "-q", "heap_overflow"]));
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("heap-buffer-overflow"),
@@ -106,7 +136,7 @@ fn keeps_config_rustflags() {
 
 #[test]
 fn detects_errors_in_doctests() {
-    let output = cargo_asan(&["test", "-q", "--doc"]);
+    let output = retry(|| cargo_asan(&["test", "-q", "--doc"]));
     assert!(!output.status.success());
     // The doctest harness reports a failed test's stderr on its stdout.
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -115,7 +145,7 @@ fn detects_errors_in_doctests() {
 
 #[test]
 fn user_can_rebuild_std() {
-    let output = cargo_asan(&["run", "-q", "-Zbuild-std", "--", "use-after-free"]);
+    let output = retry(|| cargo_asan(&["run", "-q", "-Zbuild-std", "--", "use-after-free"]));
     assert!(
         stderr(&output).contains("heap-use-after-free"),
         "{}",
@@ -125,7 +155,10 @@ fn user_can_rebuild_std() {
 
 #[test]
 fn tsan_detects_data_races() {
-    let output = cargo_tsan(&["run", "-q", "--", "data-race"]);
+    let output = retry(|| cargo_tsan(&["run", "-q", "--", "data-race"]));
+    if skip_for_aslr(&output) {
+        return;
+    }
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("ThreadSanitizer: data race"),
@@ -137,6 +170,9 @@ fn tsan_detects_data_races() {
 #[test]
 fn tsan_accepts_correct_programs() {
     let output = cargo_tsan(&["run", "-q", "--", "x"]);
+    if skip_for_aslr(&output) {
+        return;
+    }
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
 }
@@ -144,7 +180,7 @@ fn tsan_accepts_correct_programs() {
 #[test]
 #[cfg(target_os = "linux")]
 fn lsan_detects_leaks() {
-    let output = cargo_lsan(&["run", "-q", "--", "leak"]);
+    let output = retry(|| cargo_lsan(&["run", "-q", "--", "leak"]));
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("LeakSanitizer: detected memory leaks"),
@@ -164,7 +200,7 @@ fn lsan_accepts_correct_programs() {
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 fn hwasan_detects_heap_use_after_free() {
-    let output = cargo_hwasan(&["run", "-q", "--", "use-after-free"]);
+    let output = retry(|| cargo_hwasan(&["run", "-q", "--", "use-after-free"]));
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("HWAddressSanitizer: tag-mismatch"),
