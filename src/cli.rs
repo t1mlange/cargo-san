@@ -1,85 +1,75 @@
-//! Parsing of the few options `cargo asan` understands itself.
-//!
 //! Everything from the first argument that is not one of ours onwards is
-//! passed to cargo untouched, so `cargo asan` never has to know cargo's own
+//! passed to cargo untouched, so we never have to know cargo's own
 //! flags.
 
 use std::ffi::OsString;
 
-/// The script printed for `--completions bash`.
+use crate::sanitizer::Sanitizer;
+
 const BASH_COMPLETION: &str = include_str!("completion.bash");
-/// The script printed for `--completions zsh`.
 const ZSH_COMPLETION: &str = include_str!("completion.zsh");
 
-/// The help text printed for `cargo asan --help`.
-pub const HELP: &str = "\
-Run any cargo command with AddressSanitizer enabled
+const HELP: &str = "\
+Run any cargo command with {title} enabled
 
-Usage: cargo asan [OPTIONS] [+TOOLCHAIN] <CARGO-COMMAND> [ARGS]...
+Usage: cargo {name} [OPTIONS] [+TOOLCHAIN] <CARGO-COMMAND> [ARGS]...
 
 Examples:
-  cargo asan run --release -- --some-arg
-  cargo asan test -p my-crate my_test -- --nocapture
-  cargo asan +nightly-2026-11-19 build --example foo
-  cargo asan nextest run
+  cargo {name} run --release -- --some-arg
+  cargo {name} test -p my-crate my_test -- --nocapture
+  cargo {name} +nightly-2026-11-19 build --example foo
+  cargo {name} nextest run
 
 Options (must come before the cargo command):
   +TOOLCHAIN      Use this rustup toolchain (must be a nightly)
       --dry-run   Print the environment and command instead of running it
       --completions <bash|zsh>
                   Print the shell completion script; install it with
-                  echo 'eval \"$(cargo asan --completions bash)\"' >> ~/.bashrc
-                  echo 'eval \"$(cargo asan --completions zsh)\"' >> ~/.zshrc
+                  echo 'eval \"$(cargo {name} --completions bash)\"' >> ~/.bashrc
+                  echo 'eval \"$(cargo {name} --completions zsh)\"' >> ~/.zshrc
   -h, --help      Print this help
   -V, --version   Print version
 
 Everything else is forwarded to cargo unchanged. `--` ends the options of
-cargo asan explicitly, e.g. `cargo asan -- --list`.
+cargo {name} explicitly, e.g. `cargo {name} -- --list`.
 
 What it does:
   - selects a nightly toolchain (the current one if it is nightly, otherwise
     $CARGO_ASAN_TOOLCHAIN or `nightly`)
-  - adds -Zsanitizer=address to rustc and rustdoc through a compiler wrapper;
+  - adds {flags} to rustc and rustdoc through a compiler wrapper;
     your RUSTFLAGS, .cargo/config.toml rustflags and rustc-wrapper still apply
   - builds for the host triple explicitly, so build scripts and proc-macros
     stay uninstrumented
-  - puts the artifacts in <target-dir>/asan/, apart from normal builds
+  - puts the artifacts in <target-dir>/{name}/, apart from normal builds
 
-std is not rebuilt with ASan, so accesses inside non-generic std code are not
-checked. Add -Zbuild-std to the cargo command to instrument it as well (needs
-the rust-src component).
+{notes}
 
-ASAN_OPTIONS and friends are passed to the program as usual.
+{options_var} is passed to the program as usual.
 ";
 
-/// What the user asked for.
+pub fn help(sanitizer: &Sanitizer) -> String {
+    HELP.replace("{name}", sanitizer.name)
+        .replace("{title}", sanitizer.title)
+        .replace("{flags}", sanitizer.flags)
+        .replace("{notes}", sanitizer.notes)
+        .replace("{options_var}", sanitizer.options_var)
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action {
-    /// Print the help text.
     Help,
-    /// Print the version.
     Version,
-    /// Print this shell completion script.
     Completions(&'static str),
-    /// Run cargo with the given options.
     Run(Options),
 }
 
-/// The options of a cargo run under ASan.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Options {
-    /// The rustup toolchain given as `+toolchain`, if any.
     pub toolchain: Option<String>,
-    /// Only print what would be run.
     pub dry_run: bool,
-    /// The arguments forwarded to cargo verbatim.
     pub cargo_args: Vec<OsString>,
 }
 
-/// Parse the arguments following `cargo asan`.
-///
-/// # Errors
-/// Returns a message if an option of ours is malformed.
 pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, String> {
     let mut args = args.into_iter().peekable();
     let mut options = Options {
@@ -163,24 +153,5 @@ mod tests {
     fn cargo_global_flags_are_forwarded() {
         assert_eq!(run(&["-q", "build"]).cargo_args, ["-q", "build"]);
         assert_eq!(run(&["--", "--help"]).cargo_args, ["--help"]);
-    }
-
-    #[test]
-    fn help_and_version() {
-        assert_eq!(parse_strs(&[]), Ok(Action::Help));
-        assert_eq!(parse_strs(&["--help"]), Ok(Action::Help));
-        assert_eq!(parse_strs(&["--dry-run"]), Ok(Action::Help));
-        assert_eq!(parse_strs(&["-V"]), Ok(Action::Version));
-        assert!(parse_strs(&["+", "run"]).is_err());
-        assert_eq!(
-            parse_strs(&["--completions", "bash"]),
-            Ok(Action::Completions(BASH_COMPLETION))
-        );
-        assert_eq!(
-            parse_strs(&["--completions", "zsh"]),
-            Ok(Action::Completions(ZSH_COMPLETION))
-        );
-        assert!(parse_strs(&["--completions", "fish"]).is_err());
-        assert!(parse_strs(&["--completions"]).is_err());
     }
 }

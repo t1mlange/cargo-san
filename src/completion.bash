@@ -1,5 +1,6 @@
-# Bash completion for `cargo asan`: completes `cargo asan <args>` exactly like
-# `cargo <args>`, by wrapping cargo's own completion function.
+# Bash completion for `cargo asan`, `lsan`, `hwasan` and `tsan`: completes
+# `cargo asan <args>` exactly like `cargo <args>`, by wrapping cargo's own
+# completion function.
 #
 # Install: echo 'eval "$(cargo asan --completions bash)"' >> ~/.bashrc
 
@@ -11,12 +12,12 @@ __cargo_asan_inner=$(sed -n 's/.* -F \([^ ]*\) .*/\1/p' <<<"$__cargo_asan_spec")
 
 if [[ -n $__cargo_asan_inner && $__cargo_asan_inner != _cargo_asan ]]; then
     _cargo_asan() {
-        # Find `asan` as the subcommand: the first word not starting with
+        # Find `asan` etc. as the subcommand: the first word not starting with
         # `-` or `+`, before the word being completed.
         local i found=0
         for ((i = 1; i < COMP_CWORD; i++)); do
             case ${COMP_WORDS[i]} in
-                asan) break ;;
+                asan|lsan|hwasan|tsan) break ;;
                 [-+]*) ;;
                 *) i=$COMP_CWORD; break ;;
             esac
@@ -24,7 +25,7 @@ if [[ -n $__cargo_asan_inner && $__cargo_asan_inner != _cargo_asan ]]; then
 
         if ((i < COMP_CWORD)); then
             # Locate word i in COMP_LINE by walking over the words before it.
-            local rest=$COMP_LINE trimmed off j
+            local rest=$COMP_LINE len=${#COMP_WORDS[i]} trimmed off j
             for ((j = 0; j <= i; j++)); do
                 trimmed=${rest#"${rest%%[![:space:]]*}"}
                 [[ $trimmed == "${COMP_WORDS[j]}"* ]] || break
@@ -32,8 +33,8 @@ if [[ -n $__cargo_asan_inner && $__cargo_asan_inner != _cargo_asan ]]; then
                 rest=${trimmed#"${COMP_WORDS[j]}"}
             done
             if ((j > i)); then
-                COMP_LINE=${COMP_LINE:0:off}${COMP_LINE:off+4}
-                ((COMP_POINT -= 4))
+                COMP_LINE=${COMP_LINE:0:off}${COMP_LINE:off+len}
+                ((COMP_POINT -= len))
                 COMP_WORDS=("${COMP_WORDS[@]:0:i}" "${COMP_WORDS[@]:i+1}")
                 ((COMP_CWORD--))
                 found=1
@@ -42,7 +43,7 @@ if [[ -n $__cargo_asan_inner && $__cargo_asan_inner != _cargo_asan ]]; then
 
         "$__cargo_asan_inner" cargo "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
 
-        # Our own options, right after `asan`.
+        # Our own options, right after the subcommand.
         local cur=${COMP_WORDS[COMP_CWORD]}
         if ((found)) && [[ $cur == -* ]]; then
             for ((j = i; j < COMP_CWORD; j++)); do

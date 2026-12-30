@@ -1,20 +1,26 @@
-//! End-to-end tests running `cargo asan` on the fixture crate.
-//!
-//! They need a nightly toolchain with rust-src (for the -Zbuild-std test); set `CARGO_ASAN_TOOLCHAIN` if
-//! plain `nightly` is not the one to use.
+//! These tests need a nightly toolchain with rust-src (for the tests rebuilding std);
+//! set `CARGO_ASAN_TOOLCHAIN` if plain `nightly` is not the one to use.
 
 use std::path::Path;
 use std::process::{Command, Output};
 
 fn cargo_asan(args: &[&str]) -> Output {
+    subcommand("asan", env!("CARGO_BIN_EXE_cargo-asan"), args)
+}
+
+fn cargo_tsan(args: &[&str]) -> Output {
+    subcommand("tsan", env!("CARGO_BIN_EXE_cargo-tsan"), args)
+}
+
+fn subcommand(name: &str, program: &str, args: &[&str]) -> Output {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/uaf");
-    Command::new(env!("CARGO_BIN_EXE_cargo-asan"))
-        .arg("asan")
+    Command::new(program)
+        .arg(name)
         .args(args)
         .current_dir(fixture)
         .env_remove("CARGO_BUILD_TARGET")
         .output()
-        .expect("cargo-asan runs")
+        .expect("the subcommand runs")
 }
 
 fn stderr(output: &Output) -> String {
@@ -105,4 +111,22 @@ fn user_can_rebuild_std() {
         "{}",
         stderr(&output)
     );
+}
+
+#[test]
+fn tsan_detects_data_races() {
+    let output = cargo_tsan(&["run", "-q", "--", "data-race"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("ThreadSanitizer: data race"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn tsan_accepts_correct_programs() {
+    let output = cargo_tsan(&["run", "-q", "--", "x"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "args: [\"x\"]\n");
 }

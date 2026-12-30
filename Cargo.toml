@@ -1,20 +1,16 @@
 [package]
-name = "cargo-asan2"
+name = "cargo-san"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.74"
-description = "A cargo subcommand that runs any cargo command with AddressSanitizer enabled"
+default-run = "cargo-asan"
+description = "Cargo subcommands that run any cargo command with AddressSanitizer, LeakSanitizer, HWAddressSanitizer or ThreadSanitizer enabled"
 readme = "README.md"
-keywords = ["cargo", "subcommand", "sanitizer", "asan", "address-sanitizer"]
+keywords = ["cargo", "subcommand", "sanitizer", "asan", "tsan"]
 categories = ["development-tools", "development-tools::cargo-plugins"]
 exclude = ["tests"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/t1mlange/cargo-asan"
-
-# The crate name `cargo-asan` was taken; the subcommand is still `cargo asan`.
-[[bin]]
-name = "cargo-asan"
-path = "src/main.rs"
 
 [dependencies]
 

@@ -1,34 +1,24 @@
-//! Finding a nightly toolchain and the facts about it we need.
-
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The toolchain cargo is run with.
 #[derive(Debug)]
 #[allow(clippy::struct_field_names)] // `rustup_toolchain` is rustup's own term
 pub struct Toolchain {
-    /// The cargo binary to run.
     pub cargo: OsString,
-    /// The rustup toolchain to force via `RUSTUP_TOOLCHAIN`, if we switched.
+    /// Set only if we switched away from the current toolchain.
     pub rustup_toolchain: Option<String>,
-    /// The host target triple, e.g. `x86_64-unknown-linux-gnu`.
     pub host: String,
-    /// The toolchain's sysroot.
     pub sysroot: PathBuf,
 }
 
-/// A rustc together with the toolchain override needed to reach it.
 struct Rustc {
-    /// The program to run.
     program: OsString,
-    /// `RUSTUP_TOOLCHAIN` to set when running it.
     rustup_toolchain: Option<String>,
 }
 
 impl Rustc {
-    /// Run this rustc with `args` and return its stdout.
     fn query(&self, args: &[&str]) -> Result<String, String> {
         let mut command = Command::new(&self.program);
         command.args(args);
@@ -56,7 +46,6 @@ impl Rustc {
         String::from_utf8(output.stdout).map_err(|_| format!("{} printed non-UTF-8", shown()))
     }
 
-    /// The `rustc -vV` output.
     fn version(&self) -> Result<VersionInfo, String> {
         let text = self.query(&["-vV"])?;
         let field = |name: &str| {
@@ -71,16 +60,13 @@ impl Rustc {
     }
 }
 
-/// The interesting parts of `rustc -vV`.
 struct VersionInfo {
-    /// The host triple.
     host: String,
-    /// The release, e.g. `1.90.0-nightly`.
+    /// E.g. `1.90.0-nightly`.
     release: String,
 }
 
 impl VersionInfo {
-    /// Whether this compiler accepts `-Z` flags.
     fn allows_unstable(&self) -> bool {
         self.release.contains("nightly")
             || self.release.contains("-dev")
@@ -90,9 +76,6 @@ impl VersionInfo {
 
 /// Pick the toolchain: the one given with `+toolchain`, else the current one
 /// if it is a nightly, else `$CARGO_ASAN_TOOLCHAIN` or `nightly` via rustup.
-///
-/// # Errors
-/// Returns a user-facing message if no usable nightly toolchain is found.
 pub fn resolve(explicit: Option<String>) -> Result<Toolchain, String> {
     let switch_to = |toolchain: String| {
         (
@@ -131,7 +114,7 @@ pub fn resolve(explicit: Option<String>) -> Result<Toolchain, String> {
 
     if !version.allows_unstable() {
         return Err(format!(
-            "AddressSanitizer needs a nightly toolchain, but rustc is `{}`",
+            "sanitizers need a nightly toolchain, but rustc is `{}`",
             version.release
         ));
     }
@@ -145,7 +128,6 @@ pub fn resolve(explicit: Option<String>) -> Result<Toolchain, String> {
     })
 }
 
-/// The cargo and rustc of the toolchain `cargo asan` was started from.
 fn current() -> (OsString, Rustc) {
     // As a cargo subcommand, $CARGO is the toolchain's real cargo binary and
     // its rustc sits next to it. $RUSTC wins, as it does for cargo itself.

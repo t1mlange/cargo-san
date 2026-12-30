@@ -1,4 +1,6 @@
-//! `cargo asan`: run any cargo command with AddressSanitizer enabled.
+//! `cargo asan`, `cargo lsan`, `cargo hwasan` and `cargo tsan`: run any cargo
+//! command with a sanitizer enabled. Each is a binary of its own calling
+//! [`main`]; this library is not meant for other uses.
 //!
 //! The sanitizer flags are added by this same binary acting as cargo's
 //! `RUSTC_WRAPPER` and `RUSTDOC` (see [`wrapper`]), so the user's command
@@ -9,6 +11,7 @@
 
 mod cargo;
 mod cli;
+pub mod sanitizer;
 mod toolchain;
 mod wrapper;
 
@@ -17,12 +20,12 @@ use std::ffi::OsString;
 use std::process::{self, Command, ExitStatus};
 
 use cli::{Action, Options};
+use sanitizer::Sanitizer;
 use toolchain::Toolchain;
 
-/// The flag enabling the sanitizer.
-const SANITIZER: &str = "-Zsanitizer=address";
+const BUILD_STD: &str = "CARGO_UNSTABLE_BUILD_STD";
 
-fn main() {
+pub fn main(sanitizer: &Sanitizer) {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     if let Some((program, args)) = wrapper::command(&args) {
         process::exit(wrapper::exec(&program, args));
@@ -30,13 +33,13 @@ fn main() {
 
     let mut args = args.into_iter().peekable();
     // As a cargo subcommand we are run as `cargo-asan asan ...`.
-    if args.peek().is_some_and(|arg| arg == "asan") {
+    if args.peek().is_some_and(|arg| arg == sanitizer.name) {
         args.next();
     }
 
     let code = match cli::parse(args) {
         Ok(Action::Help) => {
-            print!("{}", cli::HELP);
+            print!("{}", cli::help(sanitizer));
             0
         }
         Ok(Action::Completions(script)) => {
@@ -44,10 +47,10 @@ fn main() {
             0
         }
         Ok(Action::Version) => {
-            println!("cargo-asan {}", env!("CARGO_PKG_VERSION"));
+            println!("cargo-{} {}", sanitizer.name, env!("CARGO_PKG_VERSION"));
             0
         }
-        Ok(Action::Run(options)) => match run(options) {
+        Ok(Action::Run(options)) => match run(sanitizer, options) {
             Ok(code) => code,
             Err(message) => {
                 eprintln!("{}: {message}", style::error());
@@ -56,8 +59,9 @@ fn main() {
         },
         Err(message) => {
             eprintln!(
-                "{}: {message}\n\nRun `cargo asan --help` for usage.",
-                style::error()
+                "{}: {message}\n\nRun `cargo {} --help` for usage.",
+                style::error(),
+                sanitizer.name
             );
             1
         }
@@ -65,10 +69,9 @@ fn main() {
     process::exit(code);
 }
 
-/// Run cargo under ASan and return the exit code to report.
-fn run(options: Options) -> Result<i32, String> {
+fn run(sanitizer: &Sanitizer, options: Options) -> Result<i32, String> {
     let toolchain = toolchain::resolve(options.toolchain)?;
-    let env = environment(&toolchain, &options.cargo_args)?;
+    let env = environment(sanitizer, &toolchain, &options.cargo_args)?;
     let mut command = Command::new(&toolchain.cargo);
     command
         .args(&options.cargo_args)
@@ -85,12 +88,13 @@ fn run(options: Options) -> Result<i32, String> {
     Ok(exit_code(status))
 }
 
-/// The environment variables to set for cargo.
 fn environment(
+    sanitizer: &Sanitizer,
     toolchain: &Toolchain,
     cargo_args: &[OsString],
 ) -> Result<Vec<(&'static str, OsString)>, String> {
-    let this = env::current_exe().map_err(|e| format!("cannot locate cargo-asan itself: {e}"))?;
+    let this = env::current_exe()
+        .map_err(|e| format!("cannot locate cargo-{} itself: {e}", sanitizer.name))?;
     let rustdoc = env::var_os("RUSTDOC").unwrap_or_else(|| {
         toolchain
             .sysroot
@@ -100,7 +104,7 @@ fn environment(
     });
 
     let mut vars = vec![
-        (wrapper::FLAGS, SANITIZER.into()),
+        (wrapper::FLAGS, sanitizer.flags.into()),
         (wrapper::RUSTDOC, rustdoc),
         ("RUSTC_WRAPPER", this.clone().into_os_string()),
         ("RUSTDOC", this.into_os_string()),
@@ -121,10 +125,17 @@ fn environment(
     if env::var_os("CARGO_BUILD_TARGET").is_none() {
         vars.push(("CARGO_BUILD_TARGET", toolchain.host.clone().into()));
     }
-    // Cargo does not see the flags our wrapper adds, so keep ASan artifacts
-    // apart from normal ones, or each could be mistaken for the other.
+    // The same as passing `-Zbuild-std`, which overrides this.
+    if sanitizer.build_std && env::var_os(BUILD_STD).is_none() {
+        vars.push((BUILD_STD, "std".into()));
+    }
+    // Cargo does not see the flags our wrapper adds, so keep the artifacts of
+    // each sanitizer apart from all others, or each could be mistaken for the other.
     if let Some(dir) = cargo::target_dir(toolchain, cargo_args) {
-        vars.push(("CARGO_TARGET_DIR", dir.join("asan").into_os_string()));
+        vars.push((
+            "CARGO_TARGET_DIR",
+            dir.join(sanitizer.name).into_os_string(),
+        ));
     }
     if let Some(name) = &toolchain.rustup_toolchain {
         vars.push(("RUSTUP_TOOLCHAIN", name.into()));
@@ -132,7 +143,6 @@ fn environment(
     Ok(vars)
 }
 
-/// Print the command as a shell line for `--dry-run`.
 fn print_command(cargo: &OsString, args: &[OsString], env: &[(&str, OsString)]) {
     let quote = |s: &str| {
         let plain = !s.is_empty()
@@ -156,8 +166,7 @@ fn print_command(cargo: &OsString, args: &[OsString], env: &[(&str, OsString)]) 
     println!("{}", words.join(" "));
 }
 
-/// The exit code to report for cargo's exit status, using the shell's
-/// `128 + signal` convention when cargo was killed by a signal.
+/// Uses the shell's `128 + signal` convention if cargo was killed by a signal.
 fn exit_code(status: ExitStatus) -> i32 {
     #[cfg(unix)]
     {
@@ -169,12 +178,9 @@ fn exit_code(status: ExitStatus) -> i32 {
     status.code().unwrap_or(1)
 }
 
-/// Cargo-like coloured message prefixes.
 mod style {
     use std::io::IsTerminal as _;
 
-    /// Wrap `label` in bold `color` if stderr is a terminal and `NO_COLOR`
-    /// is unset.
     fn paint(label: &str, color: u8) -> String {
         if std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
             format!("\x1b[1;{color}m{label}\x1b[0m")
@@ -183,12 +189,10 @@ mod style {
         }
     }
 
-    /// The `error` prefix.
     pub fn error() -> String {
         paint("error", 31)
     }
 
-    /// The `note` prefix.
     pub fn note() -> String {
         paint("note", 36)
     }

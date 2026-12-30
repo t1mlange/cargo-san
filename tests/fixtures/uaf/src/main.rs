@@ -1,8 +1,3 @@
-//! `uaf use-after-free` reads freed memory, `uaf stack-overflow`
-//! reads past a stack array, `uaf config` reports whether the
-//! `.cargo/config.toml` rustflags were applied, anything else echoes its
-//! arguments.
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -16,6 +11,17 @@ fn main() {
             let array = [1_u8; 4];
             let index = std::hint::black_box(4);
             println!("{}", unsafe { *array.as_ptr().add(index) });
+        }
+        Some("data-race") => {
+            static mut COUNTER: u64 = 0;
+            let count = || {
+                for _ in 0..1000 {
+                    unsafe { COUNTER += 1 };
+                }
+            };
+            let thread = std::thread::spawn(count);
+            count();
+            thread.join().unwrap();
         }
         Some("config") => println!("from_config: {}", uaf::FROM_CONFIG),
         _ => println!("args: {args:?}"),

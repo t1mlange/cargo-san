@@ -1,5 +1,3 @@
-//! Asking cargo about the project's configuration.
-
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -7,17 +5,15 @@ use std::process::Command;
 
 use crate::toolchain::Toolchain;
 
-/// A configuration value as reported by `cargo config get --show-origin`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ConfigValue {
-    /// The value as printed (TOML).
+    /// Still TOML-encoded.
     pub value: String,
-    /// Where it was defined: a file path, or e.g. an environment variable.
+    /// A file path, or e.g. an environment variable.
     pub origin: String,
 }
 
-/// Look up a cargo configuration value, as cargo would see it in the current
-/// directory. Returns `None` if it is not set (or cargo cannot tell).
+/// Returns `None` if the key is not set or cargo cannot tell.
 pub fn config_get(toolchain: &Toolchain, key: &str) -> Option<ConfigValue> {
     let output = toolchain
         .cargo_command()
@@ -80,9 +76,7 @@ fn unquote(value: &str) -> Option<String> {
     Some(out)
 }
 
-/// The project's target directory as cargo resolves it (honouring
-/// `--manifest-path` in `cargo_args`, `CARGO_TARGET_DIR` and config), or
-/// `None` outside a project.
+/// Honours `--manifest-path` in `cargo_args`. Returns `None` outside a project.
 pub fn target_dir(toolchain: &Toolchain, cargo_args: &[OsString]) -> Option<PathBuf> {
     let mut command = toolchain.cargo_command();
     command.args(["metadata", "--no-deps", "--format-version", "1"]);
@@ -97,7 +91,6 @@ pub fn target_dir(toolchain: &Toolchain, cargo_args: &[OsString]) -> Option<Path
         .map(PathBuf::from)
 }
 
-/// The value of `--manifest-path` among cargo's own arguments.
 fn manifest_path(args: &[OsString]) -> Option<OsString> {
     let mut args = args.iter().take_while(|arg| *arg != "--");
     while let Some(arg) = args.next() {
@@ -114,7 +107,6 @@ fn manifest_path(args: &[OsString]) -> Option<OsString> {
     None
 }
 
-/// Extract the string value of the top-level `field` from cargo's JSON.
 fn json_string_field(json: &str, field: &str) -> Option<String> {
     let needle = format!("\"{field}\":\"");
     // Cargo prints the workspace-level fields after the `packages` array;
@@ -140,7 +132,6 @@ fn json_string_field(json: &str, field: &str) -> Option<String> {
 }
 
 impl Toolchain {
-    /// A `cargo` command for this toolchain.
     pub fn cargo_command(&self) -> Command {
         let mut command = Command::new(&self.cargo);
         if let Some(name) = &self.rustup_toolchain {

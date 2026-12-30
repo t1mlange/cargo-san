@@ -6,5 +6,4 @@
 //! assert_eq!(unsafe { *v.as_ptr().add(index) }, 0);
 //! ```
 
-/// Whether `.cargo/config.toml` rustflags reached the compiler.
 pub const FROM_CONFIG: bool = cfg!(from_config);

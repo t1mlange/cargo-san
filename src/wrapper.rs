@@ -1,5 +1,3 @@
-//! The compiler-wrapper side of `cargo asan`.
-//!
 //! Cargo runs us as `RUSTC_WRAPPER` (`cargo-asan <rustc> <args>...`) and as
 //! `RUSTDOC` (`cargo-asan <args>...`). We add the sanitizer flags to every
 //! invocation that compiles for an explicit `--target`, i.e. the crates of
@@ -12,17 +10,16 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::process::Command;
 
-/// The flags to add, separated by spaces.
+use crate::sanitizer;
+
+/// Separated by spaces.
 pub const FLAGS: &str = "CARGO_ASAN_FLAGS";
 /// The real rustdoc, when we are `RUSTDOC`.
 pub const RUSTDOC: &str = "CARGO_ASAN_RUSTDOC";
 /// The user's own `RUSTC_WRAPPER`, which we run instead of rustc.
 pub const INNER_WRAPPER: &str = "CARGO_ASAN_INNER_WRAPPER";
 
-/// If we were started by cargo as a compiler wrapper, return the program to
-/// run and its arguments, sanitizer flags included.
-///
-/// `args` are our arguments without the program name.
+/// Returns `None` if cargo did not start us as a compiler wrapper.
 pub fn command(args: &[OsString]) -> Option<(OsString, Vec<OsString>)> {
     plan(
         args,
@@ -32,15 +29,17 @@ pub fn command(args: &[OsString]) -> Option<(OsString, Vec<OsString>)> {
     )
 }
 
-/// [`command`] with the environment passed in.
 fn plan(
     args: &[OsString],
     flags: &str,
     rustdoc: Option<OsString>,
     inner_wrapper: Option<OsString>,
 ) -> Option<(OsString, Vec<OsString>)> {
-    // `cargo asan` run from a test or program of a `cargo asan` session.
-    if args.first().is_some_and(|arg| arg == "asan") {
+    // One of our subcommands run from a test or program of another.
+    if args
+        .first()
+        .is_some_and(|arg| sanitizer::ALL.iter().any(|s| arg == s.name))
+    {
         return None;
     }
 
@@ -71,8 +70,7 @@ fn plan(
     Some((program, rest))
 }
 
-/// Run `program` with `args` in place of this process and return its exit
-/// code if that is not possible.
+/// On Unix this replaces the process, so it returns only on failure.
 pub fn exec(program: &OsStr, args: Vec<OsString>) -> i32 {
     let mut command = Command::new(program);
     command.args(args);
@@ -81,7 +79,7 @@ pub fn exec(program: &OsStr, args: Vec<OsString>) -> i32 {
         use std::os::unix::process::CommandExt as _;
         let error = command.exec();
         eprintln!(
-            "cargo-asan: could not run {}: {error}",
+            "cargo-san: could not run {}: {error}",
             program.to_string_lossy()
         );
         1
@@ -91,7 +89,7 @@ pub fn exec(program: &OsStr, args: Vec<OsString>) -> i32 {
         Ok(status) => status.code().unwrap_or(1),
         Err(error) => {
             eprintln!(
-                "cargo-asan: could not run {}: {error}",
+                "cargo-san: could not run {}: {error}",
                 program.to_string_lossy()
             );
             1
@@ -179,5 +177,6 @@ mod tests {
     #[test]
     fn nested_cargo_asan_is_not_a_wrapper_call() {
         assert_eq!(plan_strs(&["asan", "build"], None), None);
+        assert_eq!(plan_strs(&["tsan", "build"], None), None);
     }
 }
