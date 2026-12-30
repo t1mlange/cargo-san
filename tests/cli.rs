@@ -233,3 +233,23 @@ fn nested_session_does_not_wrap_itself() {
     assert!(line.contains("CARGO_SAN_INNER_WRAPPER=sccache"), "{line}");
     assert!(!line.contains(this), "{line}");
 }
+
+#[test]
+fn keeps_config_target() {
+    let project = Path::new(env!("CARGO_TARGET_TMPDIR")).join("config_target");
+    std::fs::create_dir_all(project.join(".cargo")).unwrap();
+    std::fs::write(
+        project.join(".cargo/config.toml"),
+        "[build]\ntarget = [\"a\", \"b\"]\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cargo-asan"))
+        .args(["asan", "--dry-run", "build"])
+        .current_dir(project)
+        .env_remove("CARGO_BUILD_TARGET")
+        .output()
+        .expect("the subcommand runs");
+    assert!(output.status.success(), "{}", stderr(&output));
+    let line = String::from_utf8_lossy(&output.stdout);
+    assert!(!line.contains("CARGO_BUILD_TARGET"), "{line}");
+}

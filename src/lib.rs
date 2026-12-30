@@ -130,8 +130,10 @@ fn environment(
     // An explicit target is what tells the wrapper which crates to
     // instrument: cargo passes `--target` to rustc for the program's crates
     // but not for build scripts and proc-macros. `--target` on the command
-    // line still overrides this.
-    if env::var_os("CARGO_BUILD_TARGET").is_none() {
+    // line still overrides this, but the `build.target` config would not.
+    if env::var_os("CARGO_BUILD_TARGET").is_none()
+        && !cargo::is_config_set(toolchain, "build.target")
+    {
         vars.push(("CARGO_BUILD_TARGET", toolchain.host.clone().into()));
     }
     // The same as passing `-Zbuild-std`, which overrides this.

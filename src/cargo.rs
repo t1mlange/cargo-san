@@ -15,6 +15,15 @@ pub struct ConfigValue {
 
 /// Returns `None` if the key is not set or cargo cannot tell.
 pub fn config_get(toolchain: &Toolchain, key: &str) -> Option<ConfigValue> {
+    parse_config_line(config_output(toolchain, key)?.lines().next()?, key)
+}
+
+/// Unlike [`config_get`], this also works for lists.
+pub fn is_config_set(toolchain: &Toolchain, key: &str) -> bool {
+    config_output(toolchain, key).is_some()
+}
+
+fn config_output(toolchain: &Toolchain, key: &str) -> Option<String> {
     let output = toolchain
         .cargo_command()
         .args(["-Zunstable-options", "config", "get", "--show-origin", key])
@@ -23,7 +32,7 @@ pub fn config_get(toolchain: &Toolchain, key: &str) -> Option<ConfigValue> {
     if !output.status.success() {
         return None;
     }
-    parse_config_line(String::from_utf8(output.stdout).ok()?.lines().next()?, key)
+    String::from_utf8(output.stdout).ok()
 }
 
 /// Parse `key = value # origin`.
